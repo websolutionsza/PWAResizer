@@ -1,0 +1,23 @@
+{
+  "name": "pwa-resizer",
+  "version": "2.0.0",
+  "private": true,
+  "description": "PWA Resizer - precision, privacy-first image resizing. 100% client-side, fully static.",
+  "scripts": {
+    "dev": "next dev",
+    "build": "next build",
+    "start": "next start"
+  },
+  "dependencies": {
+    "fflate": "^0.8.4",
+    "next": "15.5.31",
+    "react": "19.1.10",
+    "react-dom": "19.1.10"
+  },
+  "devDependencies": {
+    "@types/node": "^22.10.0",
+    "@types/react": "^19.1.0",
+    "@types/react-dom": "^19.1.0",
+    "typescript": "^5.7.0"
+  }
+}
