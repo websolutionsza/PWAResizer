@@ -1,23 +1,23 @@
 /**
- * Export pipeline: single-file download, size estimation, the full PWA
- * ZIP package (fflate, bundled — no CDN), hand-built .ico container,
- * manifest.json, browserconfig.xml and the HTML head-link snippet.
- * All of it runs in the browser.
+ * Export pipeline: single-file download, live size estimation, the PWA ZIP
+ * package (fflate, bundled, no CDN) with a real multi-frame favicon.ico and
+ * the generated site.webmanifest. Everything runs in the browser.
  */
 
 import { zip } from "fflate";
 import {
-  ANDROID_MASKABLE,
-  FAVICON_PNGS,
-  IOS_ICONS,
-  IOS_SPLASH,
+  APPLE_ICONS,
+  FAVICON_FRAMES,
+  MASKABLE_ICONS,
   MS_TILES,
   PWA_ICONS,
+  SPLASH_SCREENS,
   type OutputSpec,
 } from "./presets";
+import { buildWebManifest } from "./manifest";
 import { renderJob, yieldToUi, type RenderJob } from "./renderClient";
-import { canvasToBlob, createCanvas, renderToContext, mimeForFormat } from "./render";
-import type { LoadedImage, RenderSettings, Settings } from "./types";
+import { canvasToBlob, createCanvas, extensionFor, renderToContext, mimeForFormat } from "./render";
+import type { LoadedImage, Settings } from "./types";
 
 export interface ZipProgress {
   done: number;
@@ -26,78 +26,16 @@ export interface ZipProgress {
 }
 
 export function sanitizeBaseName(name: string): string {
-  const cleaned = name.trim().toLowerCase().replace(/[^a-z0-9-_]/g, "-");
+  const cleaned = name.trim().toLowerCase().replace(/[^a-z0-9-_]/g, "-").replace(/-+/g, "-").replace(/^-|-$/g, "");
   return cleaned || "icon";
-}
-
-export function extensionFor(format: string): string {
-  return format === "jpeg" ? "jpg" : format === "webp" ? "webp" : "png";
 }
 
 export function singleFileName(baseName: string, w: number, h: number, format: string): string {
   return `${sanitizeBaseName(baseName)}-${w}x${h}.${extensionFor(format)}`;
 }
 
-function renderJobFor(
-  image: LoadedImage,
-  spec: { w: number; h: number; maskablePadding?: boolean },
-  settings: Settings
-): RenderJob {
-  return {
-    w: spec.w,
-    h: spec.h,
-    format: "png",
-    quality: 100,
-    settings: {
-      mask: settings.mask,
-      border: settings.border,
-      background: settings.background,
-    },
-    maskablePadding: spec.maskablePadding,
-  };
-}
-
-/** Estimate the exported file size (bytes) for the current settings. */
-export async function estimateSize(
-  image: LoadedImage,
-  w: number,
-  h: number,
-  settings: Settings
-): Promise<number> {
-  const { canvas, ctx } = createCanvas(w, h);
-  renderToContext(
-    ctx,
-    image.source,
-    w,
-    h,
-    { mask: settings.mask, border: settings.border, background: settings.background },
-    { maskableZone: false }
-  );
-  const blob = await canvasToBlob(
-    canvas,
-    mimeForFormat(settings.format),
-    settings.format === "png" ? undefined : settings.quality / 100
-  );
-  return blob.size;
-}
-
-export async function renderSingle(
-  image: LoadedImage,
-  w: number,
-  h: number,
-  settings: Settings
-): Promise<Blob> {
-  return renderJob(image.source, {
-    w,
-    h,
-    format: settings.format,
-    quality: settings.quality,
-    settings: {
-      mask: settings.mask,
-      border: settings.border,
-      background: settings.background,
-    },
-  });
+export function zipFileName(baseName: string): string {
+  return `${sanitizeBaseName(baseName)}-pwa-assets.zip`;
 }
 
 export function downloadBlob(blob: Blob, filename: string): void {
@@ -114,8 +52,48 @@ export function downloadBlob(blob: Blob, filename: string): void {
   }, 500);
 }
 
+function renderSettingsOf(settings: Settings): { transform: Settings["transform"]; frame: Settings["frame"] } {
+  return { transform: settings.transform, frame: settings.frame };
+}
+
 // ---------------------------------------------------------------------------
-// ICO container (PNG-based ICO, same as the original tool)
+// Size estimate + single-file export
+// ---------------------------------------------------------------------------
+
+/** Estimated output size in bytes for the current settings. */
+export async function estimateSize(
+  image: LoadedImage,
+  w: number,
+  h: number,
+  settings: Settings
+): Promise<number> {
+  const { canvas, ctx } = createCanvas(w, h);
+  renderToContext(ctx, image.source, w, h, renderSettingsOf(settings));
+  const blob = await canvasToBlob(
+    canvas,
+    mimeForFormat(settings.format),
+    settings.format === "png" ? undefined : settings.quality / 100
+  );
+  return blob.size;
+}
+
+export function renderSingle(
+  image: LoadedImage,
+  w: number,
+  h: number,
+  settings: Settings
+): Promise<Blob> {
+  return renderJob(image.source, {
+    w,
+    h,
+    format: settings.format,
+    quality: settings.quality,
+    settings: renderSettingsOf(settings),
+  });
+}
+
+// ---------------------------------------------------------------------------
+// favicon.ico (16 + 32 + 48 PNG frames in a real ICO container)
 // ---------------------------------------------------------------------------
 
 function buildIco(entries: { size: number; bytes: Uint8Array }[]): Blob {
@@ -123,9 +101,7 @@ function buildIco(entries: { size: number; bytes: Uint8Array }[]): Blob {
   const dirSize = 6 + count * 16;
   const totalImageLen = entries.reduce((s, e) => s + e.bytes.byteLength, 0);
   const out = new Uint8Array(dirSize + totalImageLen);
-  // ICONDIR
   out[2] = 1; // type: icon
-  out[3] = 0;
   out[4] = count & 0xff;
   out[5] = (count >> 8) & 0xff;
   let offset = dirSize;
@@ -148,105 +124,28 @@ function buildIco(entries: { size: number; bytes: Uint8Array }[]): Blob {
     out.set(entry.bytes, offset);
     offset += entry.bytes.byteLength;
   });
-  return new Blob([out], { type: "image/x-icon" });
-}
-
-// ---------------------------------------------------------------------------
-// Manifest & browserconfig
-// ---------------------------------------------------------------------------
-
-export function buildManifest(settings: Settings): string {
-  const bg = settings.background;
-  const bgColor =
-    bg.enabled && bg.type !== "transparent"
-      ? bg.type === "gradient"
-        ? bg.color1
-        : bg.color1
-      : "#08080f";
-  const manifest = {
-    name: "PWA App",
-    short_name: "PWA",
-    description: "Generated by PWA Resizer",
-    start_url: "/",
-    display: "standalone",
-    background_color: bgColor,
-    theme_color: "#08080f",
-    icons: [
-      { src: "icons/icon-192x192.png", sizes: "192x192", type: "image/png", purpose: "any" },
-      { src: "icons/icon-512x512.png", sizes: "512x512", type: "image/png", purpose: "any" },
-      { src: "android/maskable-192x192.png", sizes: "192x192", type: "image/png", purpose: "maskable" },
-      { src: "android/maskable-512x512.png", sizes: "512x512", type: "image/png", purpose: "maskable" },
-    ],
-  };
-  return JSON.stringify(manifest, null, 2);
-}
-
-export const BROWSERCONFIG_XML =
-  '<?xml version="1.0" encoding="utf-8"?>\n<browserconfig>\n  <msapplication>\n    <tile>\n      <square70x70logo src="microsoft-tiles/ms-tile-70x70.png"/>\n      <square150x150logo src="microsoft-tiles/ms-tile-150x150.png"/>\n      <square310x310logo src="microsoft-tiles/ms-tile-310x310.png"/>\n      <wide310x150logo src="microsoft-tiles/ms-tile-310x150.png"/>\n      <TileColor>#08080f</TileColor>\n    </tile>\n  </msapplication>\n</browserconfig>';
-
-// ---------------------------------------------------------------------------
-// HTML head snippet
-// ---------------------------------------------------------------------------
-
-export function buildHeadSnippet(
-  baseName: string,
-  w: number,
-  h: number,
-  settings: Settings
-): string {
-  const base = sanitizeBaseName(baseName);
-  const ext = extensionFor(settings.format);
-  const themeColor =
-    settings.background.enabled && settings.background.type === "solid"
-      ? settings.background.color1
-      : "#08080f";
-  const lines = [
-    "<!-- PWA Manifest & Apple Touch Icon Links -->",
-    '<link rel="manifest" href="manifest.json">',
-    `<meta name="theme-color" content="${themeColor}">`,
-    "",
-    "<!-- Apple Touch Icon -->",
-    '<link rel="apple-touch-icon" sizes="180x180" href="icons/apple-touch-icon.png">',
-    '<link rel="apple-touch-icon" href="icons/apple-touch-icon.png">',
-    '<meta name="apple-mobile-web-app-capable" content="yes">',
-    '<meta name="apple-mobile-web-app-status-bar-style" content="default">',
-    `<meta name="apple-mobile-web-app-title" content="${base}">`,
-    "",
-    "<!-- Favicon -->",
-    `<link rel="icon" type="image/png" sizes="${w}x${h}" href="icons/icon-${w}x${h}.${ext}">`,
-    '<link rel="icon" type="image/x-icon" href="favicons/favicon.ico">',
-    "",
-    "<!-- PWA Icons (referenced in manifest.json) -->",
-    `<!-- icon-192x192.${ext}, icon-512x512.${ext}, maskable-192x192.${ext}, maskable-512x512.${ext} -->`,
-  ];
-  return lines.join("\n");
+  return new Blob([new Uint8Array(out)], { type: "image/x-icon" });
 }
 
 // ---------------------------------------------------------------------------
 // ZIP package
 // ---------------------------------------------------------------------------
 
-export interface ZipExportOptions {
-  settings: Settings;
-  image: LoadedImage;
-  onProgress: (p: ZipProgress) => void;
-  /** Called on each completed batch of specs (used to yield between sizes). */
-}
-
 function buildJobList(settings: Settings): OutputSpec[] {
-  const jobs: OutputSpec[] = [...PWA_ICONS];
-  if (settings.zip.android) jobs.push(...ANDROID_MASKABLE);
-  if (settings.zip.ios) jobs.push(...IOS_ICONS, ...IOS_SPLASH);
-  if (settings.zip.favicon) jobs.push(...FAVICON_PNGS);
-  jobs.push(...MS_TILES);
+  const jobs: OutputSpec[] = [];
+  if (settings.zip.pwaIcons) jobs.push(...PWA_ICONS);
+  if (settings.zip.maskable) jobs.push(...MASKABLE_ICONS);
+  if (settings.zip.apple) jobs.push(...APPLE_ICONS);
+  if (settings.zip.splash) jobs.push(...SPLASH_SCREENS);
+  if (settings.zip.tiles) jobs.push(...MS_TILES);
   return jobs;
 }
 
-/** Total file count the ZIP will contain, for the UI (icons + metadata). */
+/** Rendered file count for the UI readout. */
 export function zipFileCount(settings: Settings): number {
-  let n = buildJobList(settings).length + 2; // + browserconfig.xml + zip itself
-  if (settings.zip.favicon) n += 1; // favicon.ico
-  if (settings.zip.manifest) n += 1; // manifest.json
+  let n = buildJobList(settings).length;
+  if (settings.zip.favicon) n += FAVICON_FRAMES.length + 1; // frames + .ico
+  if (settings.zip.manifest) n += 1; // site.webmanifest
   return n;
 }
 
@@ -256,63 +155,67 @@ export async function exportZip(
   onProgress: (p: ZipProgress) => void
 ): Promise<Blob> {
   const specs = buildJobList(settings);
-  const total = specs.length + (settings.zip.favicon ? 1 : 0);
   const files: Record<string, Uint8Array> = {};
   let done = 0;
 
-  for (const spec of specs) {
+  // The favicon frames share sizes with the icon renders; count only once
+  // toward progress by treating favicons as one logical step.
+  const total = specs.length + (settings.zip.favicon ? 1 : 0) + (settings.zip.manifest ? 1 : 0);
+  const encoder = new TextEncoder();
+
+  const renderSpec = async (spec: OutputSpec): Promise<void> => {
     onProgress({ done, total, current: spec.path });
-    await yieldToUi();
-    const blob = await renderJob(image.source, renderJobFor(image, spec, settings));
+    const job: RenderJob = {
+      w: spec.w,
+      h: spec.h,
+      format: "png",
+      quality: 100,
+      settings: renderSettingsOf(settings),
+      maskablePadding: spec.maskablePadding,
+    };
+    const blob = await renderJob(image.source, job);
     files[spec.path] = new Uint8Array(await blob.arrayBuffer());
     done += 1;
-    onProgress({ done, total, current: spec.path });
+  };
+
+  for (const spec of specs) {
+    await yieldToUi();
+    await renderSpec(spec);
   }
 
   if (settings.zip.favicon) {
-    onProgress({ done, total, current: "favicons/favicon.ico" });
+    onProgress({ done, total, current: "favicon.ico" });
     await yieldToUi();
-    const sizes = [16, 32, 48];
     const entries: { size: number; bytes: Uint8Array }[] = [];
-    for (const size of sizes) {
+    for (const size of FAVICON_FRAMES) {
       const blob = await renderJob(image.source, {
         w: size,
         h: size,
         format: "png",
         quality: 100,
-        settings: {
-          mask: settings.mask,
-          border: settings.border,
-          background: settings.background,
-        },
+        settings: renderSettingsOf(settings),
       });
       entries.push({ size, bytes: new Uint8Array(await blob.arrayBuffer()) });
+      files[`icons/favicon-${size}x${size}.png`] = entries[entries.length - 1].bytes;
     }
-    files["favicons/favicon.ico"] = new Uint8Array(
-      await buildIco(entries).arrayBuffer()
-    );
+    files["favicon.ico"] = new Uint8Array(await buildIco(entries).arrayBuffer());
     done += 1;
-    onProgress({ done, total, current: "favicons/favicon.ico" });
   }
 
-  files["browserconfig.xml"] = new TextEncoder().encode(BROWSERCONFIG_XML);
   if (settings.zip.manifest) {
-    files["manifest.json"] = new TextEncoder().encode(buildManifest(settings));
+    onProgress({ done, total, current: "site.webmanifest" });
+    await yieldToUi();
+    files["site.webmanifest"] = encoder.encode(buildWebManifest(settings.manifest));
+    done += 1;
   }
 
+  onProgress({ done: total, total, current: "Compressing ZIP" });
+  await yieldToUi();
   const zipped = await new Promise<Uint8Array>((resolve, reject) => {
-    zip(
-      files,
-      { level: 6 },
-      (err, data) => {
-        if (err) reject(err instanceof Error ? err : new Error("ZIP failed."));
-        else resolve(data);
-      }
-    );
+    zip(files, { level: 6 }, (err, data) => {
+      if (err) reject(new Error("ZIP compression failed."));
+      else resolve(data);
+    });
   });
   return new Blob([new Uint8Array(zipped)], { type: "application/zip" });
-}
-
-export function zipFileName(baseName: string): string {
-  return `${sanitizeBaseName(baseName)}-pwa-package.zip`;
 }

@@ -2,7 +2,8 @@
 
 /**
  * Render worker: draws one output image on an OffscreenCanvas, off the UI
- * thread. Receives a transferred ImageBitmap plus settings, returns a Blob.
+ * thread. Receives an ImageBitmap plus settings, returns a Blob.
+ * renderToContext already handles maskablePadding via RenderOptions.
  */
 
 import { createCanvas, canvasToBlob, renderToContext, mimeForFormat } from "../lib/render";
@@ -16,7 +17,7 @@ export interface RenderJobMessage {
   format: "png" | "jpeg" | "webp";
   quality: number;
   settings: RenderSettings;
-  /** Force Android-maskable treatment: 10% solid padding, transparent -> solid. */
+  /** Android maskable ZIP assets: solid background and 10% padding. */
   maskablePadding?: boolean;
 }
 
@@ -28,20 +29,15 @@ export interface RenderResultMessage {
 }
 
 function handleMessage(msg: RenderJobMessage): void {
+  const fail = (error: string): void => {
+    const out: RenderResultMessage = { jobId: msg.jobId, ok: false, error };
+    (self as unknown as Worker).postMessage(out);
+  };
   try {
-    let settings: RenderSettings = msg.settings;
-    if (msg.maskablePadding) {
-      const bg = { ...msg.settings.background };
-      if (bg.type === "transparent") {
-        bg.type = "solid";
-        bg.color1 = msg.settings.background.color1;
-      }
-      bg.enabled = true;
-      bg.padPct = 10;
-      settings = { ...msg.settings, background: bg };
-    }
     const { canvas, ctx } = createCanvas(msg.w, msg.h);
-    renderToContext(ctx, msg.bitmap, msg.w, msg.h, settings);
+    renderToContext(ctx, msg.bitmap, msg.w, msg.h, msg.settings, {
+      maskablePadding: msg.maskablePadding,
+    });
     canvasToBlob(
       canvas,
       mimeForFormat(msg.format),
@@ -52,20 +48,10 @@ function handleMessage(msg: RenderJobMessage): void {
         (self as unknown as Worker).postMessage(out, [blob]);
       })
       .catch((err: unknown) => {
-        const out: RenderResultMessage = {
-          jobId: msg.jobId,
-          ok: false,
-          error: err instanceof Error ? err.message : "Render failed.",
-        };
-        (self as unknown as Worker).postMessage(out);
+        fail(err instanceof Error ? err.message : "Render failed.");
       });
   } catch (err) {
-    const out: RenderResultMessage = {
-      jobId: msg.jobId,
-      ok: false,
-      error: err instanceof Error ? err.message : "Render failed.",
-    };
-    (self as unknown as Worker).postMessage(out);
+    fail(err instanceof Error ? err.message : "Render failed.");
   }
 }
 

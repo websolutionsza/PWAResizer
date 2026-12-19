@@ -1,103 +1,87 @@
 /**
- * Mask shape path generators. Pure functions: they only draw a path on the
- * supplied context and never touch state outside it. Shared by the live
- * preview and the export pipeline (identical code path).
+ * Shape path builders used by the interactive stage overlay AND the export
+ * clip. One code path for both, so the overlay always matches the crop.
  */
 
-import type { AnyCanvasRenderingContext2D, MaskShape } from "./types";
+import type { AnyCanvasRenderingContext2D, CropShape } from "./types";
 
-/** Effective corner radius in px for a canvas of the given size. */
-export function effectiveRadius(
-  w: number,
-  h: number,
-  radiusPx: number,
-  radiusPct: number
-): number {
-  const maxR = Math.floor(Math.min(w, h) / 2);
-  let r = radiusPx;
-  if (r === 0 && radiusPct > 0) {
-    r = Math.floor(Math.min(w, h) * (radiusPct / 100));
-  }
-  return Math.min(r, maxR);
+/** Radius in px for the "rounded" shape at the given frame size. */
+export function roundedRadius(w: number, h: number, radiusPct: number): number {
+  const maxR = Math.min(w, h) / 2;
+  return Math.max(0, Math.min((Math.min(w, h) * radiusPct) / 100, maxR));
 }
 
-/** Square-ish superellipse (iOS-style squircle). */
-export function drawSquirclePath(
+/** iOS-style superellipse. */
+export function squirclePath(
   ctx: AnyCanvasRenderingContext2D,
   w: number,
   h: number,
-  ox = 0,
-  oy = 0
+  x = 0,
+  y = 0
 ): void {
   const n = 4;
-  const cx = ox + w / 2;
-  const cy = oy + h / 2;
-  const rx = w / 2;
-  const ry = h / 2;
-  const steps = 64;
+  const cx = x + w / 2;
+  const cy = y + h / 2;
+  const steps = 72;
   ctx.beginPath();
   for (let i = 0; i <= steps; i++) {
     const t = (i / steps) * Math.PI * 2;
     const ct = Math.cos(t);
     const st = Math.sin(t);
-    const x = cx + Math.sign(ct) * Math.pow(Math.abs(ct), 2 / n) * rx;
-    const y = cy + Math.sign(st) * Math.pow(Math.abs(st), 2 / n) * ry;
-    if (i === 0) ctx.moveTo(x, y);
-    else ctx.lineTo(x, y);
+    const px = cx + Math.sign(ct) * Math.pow(Math.abs(ct), 2 / n) * (w / 2);
+    const py = cy + Math.sign(st) * Math.pow(Math.abs(st), 2 / n) * (h / 2);
+    if (i === 0) ctx.moveTo(px, py);
+    else ctx.lineTo(px, py);
   }
   ctx.closePath();
 }
 
-/** Teardrop shape (round with one sharp corner), as in the original tool. */
-export function drawTeardropPath(
+/** Leaf/teardrop: full rounded top, narrow pointed bottom. */
+export function teardropPath(
   ctx: AnyCanvasRenderingContext2D,
   w: number,
   h: number,
-  ox = 0,
-  oy = 0
+  x = 0,
+  y = 0
 ): void {
-  const r = Math.min(w, h) / 2;
   ctx.beginPath();
-  ctx.moveTo(ox + r, oy);
-  ctx.bezierCurveTo(ox + w * 0.75, oy, ox + w, oy + h * 0.25, ox + w, oy + r);
-  ctx.bezierCurveTo(ox + w, oy + h * 0.85, ox + w * 0.55, oy + h, ox + r, oy + h);
-  ctx.bezierCurveTo(ox + w * 0.45, oy + h, ox, oy + h * 0.85, ox, oy + r);
-  ctx.bezierCurveTo(ox, oy + h * 0.25, ox + w * 0.25, oy, ox + r, oy);
+  ctx.moveTo(x + w / 2, y);
+  ctx.bezierCurveTo(x + w, y + h * 0.22, x + w, y + h * 0.72, x + w / 2, y + h);
+  ctx.bezierCurveTo(x + w * 0.28, y + h * 0.86, x, y + h * 0.72, x, y + h * 0.42);
+  ctx.bezierCurveTo(x, y + h * 0.18, x + w * 0.18, y, x + w / 2, y);
   ctx.closePath();
 }
 
-/** Hexagon outline (corner radius accepted for API parity, used for inset). */
-export function drawRoundedHexPath(
+export function hexPath(
   ctx: AnyCanvasRenderingContext2D,
   w: number,
   h: number,
-  _radius: number,
-  ox = 0,
-  oy = 0
+  x = 0,
+  y = 0
 ): void {
-  const cx = ox + w / 2;
-  const cy = oy + h / 2;
+  const cx = x + w / 2;
+  const cy = y + h / 2;
   const r = Math.min(w, h) / 2;
   ctx.beginPath();
   for (let i = 0; i < 6; i++) {
-    const angle = (Math.PI / 3) * i - Math.PI / 2;
-    const x = cx + r * Math.cos(angle);
-    const y = cy + r * Math.sin(angle);
-    if (i === 0) ctx.moveTo(x, y);
-    else ctx.lineTo(x, y);
+    const a = (Math.PI / 3) * i - Math.PI / 2;
+    const px = cx + r * Math.cos(a);
+    const py = cy + r * Math.sin(a);
+    if (i === 0) ctx.moveTo(px, py);
+    else ctx.lineTo(px, py);
   }
   ctx.closePath();
 }
 
-function drawRoundedRectPath(
+function roundedRectPath(
   ctx: AnyCanvasRenderingContext2D,
-  x: number,
-  y: number,
   w: number,
   h: number,
-  radius: number
+  radius: number,
+  x = 0,
+  y = 0
 ): void {
-  const r = Math.max(0, Math.min(radius, Math.floor(Math.min(w, h) / 2)));
+  const r = Math.max(0, Math.min(radius, Math.min(w, h) / 2));
   ctx.beginPath();
   if (typeof ctx.roundRect === "function") {
     ctx.roundRect(x, y, w, h, r);
@@ -116,57 +100,39 @@ function drawRoundedRectPath(
 }
 
 /**
- * Builds the outline path for a mask shape, optionally inset for a border
- * stroke. Callers fill or stroke the current path afterwards.
+ * Build the clip path for a shape inside a w×h frame. `inset` shrinks the
+ * path (used for inside borders). The caller clips, fills or strokes after.
  */
 export function buildShapePath(
   ctx: AnyCanvasRenderingContext2D,
-  shape: MaskShape,
+  shape: CropShape,
   w: number,
   h: number,
-  radiusPx: number,
   radiusPct: number,
   inset = 0
 ): void {
-  const iw = w - inset * 2;
-  const ih = h - inset * 2;
+  const iw = Math.max(1, w - inset * 2);
+  const ih = Math.max(1, h - inset * 2);
   switch (shape) {
     case "circle":
       ctx.beginPath();
-      ctx.arc(
-        w / 2,
-        h / 2,
-        Math.max(1, Math.min(w, h) / 2 - inset),
-        0,
-        Math.PI * 2
-      );
+      ctx.arc(w / 2, h / 2, Math.max(1, Math.min(w, h) / 2 - inset), 0, Math.PI * 2);
       break;
     case "squircle":
-      drawSquirclePath(ctx, iw, ih, inset, inset);
+      squirclePath(ctx, iw, ih, inset, inset);
       break;
     case "teardrop":
-      drawTeardropPath(ctx, iw, ih, inset, inset);
+      teardropPath(ctx, iw, ih, inset, inset);
       break;
     case "hex":
-      drawRoundedHexPath(
-        ctx,
-        iw,
-        ih,
-        effectiveRadius(w, h, radiusPx, radiusPct),
-        inset,
-        inset
-      );
+      hexPath(ctx, iw, ih, inset, inset);
       break;
     case "rounded":
+      roundedRectPath(ctx, iw, ih, roundedRadius(w, h, radiusPct) - inset, inset, inset);
+      break;
+    case "square":
     default:
-      drawRoundedRectPath(
-        ctx,
-        inset,
-        inset,
-        iw,
-        ih,
-        effectiveRadius(w, h, radiusPx, radiusPct) - inset
-      );
+      roundedRectPath(ctx, iw, ih, 0, inset, inset);
       break;
   }
 }

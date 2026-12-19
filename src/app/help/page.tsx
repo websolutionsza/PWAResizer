@@ -2,195 +2,148 @@ import Link from "next/link";
 import type { Metadata } from "next";
 
 export const metadata: Metadata = {
-  title: "Help Guide — PWA Resizer",
+  title: "Guide — PWA Resizer",
   description:
-    "Step-by-step user guide for PWA Resizer: uploads, maskable safe-zones, padding, backgrounds and exporting single files or full PWA ZIP packages.",
+    "How to use PWA Resizer: the interactive crop stage, shapes, zoom, trimming, presets, real-world previews, and single-file or ZIP export. All processing stays in your browser.",
 };
 
-const stepCard: React.CSSProperties = {
+const card: React.CSSProperties = {
   border: "1px solid var(--border)",
-  borderRadius: 14,
-  padding: "18px 20px",
-  background: "var(--surface)",
-  marginBottom: 16,
+  borderRadius: 8,
+  padding: "16px 20px",
+  background: "var(--panel)",
+  marginBottom: 14,
 };
 
-const stepTitle: React.CSSProperties = {
+const h2: React.CSSProperties = {
   display: "flex",
   alignItems: "center",
   gap: 10,
-  fontSize: "1.05rem",
+  fontSize: 15,
   fontWeight: 700,
-  marginBottom: 10,
+  marginBottom: 8,
 };
 
-const stepNum: React.CSSProperties = {
-  width: 30,
-  height: 30,
-  borderRadius: 9,
-  background: "var(--blue-soft)",
-  color: "var(--blue)",
+const num: React.CSSProperties = {
+  width: 26,
+  height: 26,
+  borderRadius: 6,
+  background: "var(--accent-soft)",
+  color: "var(--accent-text)",
   display: "inline-flex",
   alignItems: "center",
   justifyContent: "center",
-  fontWeight: 800,
-  fontSize: "0.85rem",
+  fontWeight: 700,
+  fontSize: 12,
   flexShrink: 0,
 };
 
 export default function HelpPage() {
   return (
-    <main style={{ maxWidth: 820, margin: "0 auto", padding: 20, paddingBottom: 48 }}>
-      <p style={{ marginBottom: 16 }}>
-        <Link href="/" className="btn btn-outline btn-sm" aria-label="Back to the resizer">
-          ← Back to Resizer
+    <main style={{ maxWidth: 780, margin: "0 auto", padding: 20, paddingBottom: 48 }}>
+      <p style={{ marginBottom: 14 }}>
+        <Link href="/" className="btn btn-secondary btn-sm">
+          Back to the workspace
         </Link>
       </p>
-      <h1 style={{ fontSize: "1.6rem", marginBottom: 6 }}>User Guide</h1>
-      <p className="safe-zone-note" style={{ fontSize: "0.9rem", marginBottom: 20 }}>
-        A clear, step-by-step walkthrough covering image uploads, maskable safe-zones,
-        padding and backgrounds, and exporting single files or full ZIP packages — all
-        processed privately in your browser.
+      <h1 style={{ fontSize: 22, fontWeight: 700, marginBottom: 4 }}>Guide</h1>
+      <p className="note" style={{ marginBottom: 18 }}>
+        PWA Resizer generates app icons, favicons, splash screens and manifest packages.
+        Every pixel is processed by your own browser; nothing is uploaded anywhere.
       </p>
 
-      <section style={stepCard}>
-        <h2 style={stepTitle}>
-          <span style={stepNum}>1</span> Uploading Images
+      <section style={card}>
+        <h2 style={h2}>
+          <span style={num}>1</span> Loading an image
         </h2>
-        <p style={{ marginBottom: 10 }}>
-          PWA Resizer accepts <strong>PNG, JPEG, WebP and SVG</strong> files. Everything
-          you upload stays on your device — the image is decoded into memory and drawn
-          onto an HTML5 Canvas entirely in your browser. No file is ever transmitted to a
-          server. HEIC/HEIF photos are detected and reported, since most browsers cannot
-          decode them; convert them to JPEG first.
-        </p>
-        <p style={{ marginBottom: 10 }}>
-          <strong>Single file upload.</strong> Click the dashed upload zone (or tap it on
-          mobile). The file picker opens; pick an image and it loads into the preview with
-          its dimensions, file size and filename shown beneath.
-        </p>
-        <p style={{ marginBottom: 10 }}>
-          <strong>Multi-file drag and drop.</strong> Drag several files onto the zone, or
-          hold Ctrl (Windows) / Cmd (macOS) to select multiple files. A thumbnail strip
-          appears below the upload zone — click a thumbnail to make it active, use the
-          small × to remove a file from the batch, and the counter badge in the card
-          header shows how many images are loaded.
-        </p>
-        <p style={{ marginBottom: 10 }}>
-          <strong>SVG files</strong> are rasterized cleanly at any chosen dimension. If
-          your SVG has no intrinsic size, its viewBox is used as the source dimensions,
-          defaulting to 512×512 if neither is present.
+        <p style={{ marginBottom: 8 }}>
+          Click <strong>Upload</strong>, drag files onto the crop stage, or paste an
+          image straight from the clipboard with <strong>Ctrl V</strong> (Cmd V on
+          macOS). PNG, JPEG, WebP and SVG are accepted; HEIC photos are reported since
+          browsers cannot decode them. Multiple files stack up in the thumbnail strip
+          at the top, and clicking a thumbnail switches the active image.
         </p>
         <p>
-          <strong>Cropping before resizing.</strong> The crop button in the Preview card
-          header opens a cropping overlay. Drag the blue selection box or its corner
-          handles, then apply — the cropped result becomes the new active image.
+          If a photo has uneven transparent margins, press <strong>Trim empty
+          space</strong> in the stage controls. It scans the alpha channel and crops to
+          the visible content before any shape crop is applied.
         </p>
       </section>
 
-      <section style={stepCard}>
-        <h2 style={stepTitle}>
-          <span style={stepNum}>2</span> Using the Maskable Safe-Zone Toggle
+      <section style={card}>
+        <h2 style={h2}>
+          <span style={num}>2</span> The crop stage
         </h2>
-        <p style={{ marginBottom: 10 }}>
-          Android adaptive (&ldquo;maskable&rdquo;) icons can be cropped by the device
-          launcher into circles, squircles or teardrops. To survive every mask, keep the
-          icon&apos;s important content inside a central safe zone — a circle with a
-          diameter of 80% of the icon size.
+        <p style={{ marginBottom: 8 }}>
+          The stage shows your frame with a semi-transparent mask over the area that
+          will be cut away, so what you see is exactly what exports. <strong>Drag</strong>
+          the canvas to pan. <strong>Scroll</strong> to zoom, or use the zoom slider
+          and the plus and minus buttons. <strong>Reset view</strong> recenters at
+          100%.
         </p>
-        <p style={{ marginBottom: 10 }}>
-          Flip the <strong>Show maskable safe-zone</strong> toggle directly under the
-          preview. A dashed circle appears over your preview marking the boundary. It is a
-          preview guide only — never burned into the exported file.
-        </p>
-        <p style={{ marginBottom: 10 }}>
-          The <strong>Android quick preset</strong> sets 512×512 and turns the safe zone
-          on automatically. Apple touch icons and favicons do not need it; iOS applies its
-          own mask, and favicons can use the full frame.
-        </p>
-      </section>
-
-      <section style={stepCard}>
-        <h2 style={stepTitle}>
-          <span style={stepNum}>3</span> Adjusting Padding and Backgrounds
-        </h2>
-        <p style={{ marginBottom: 10 }}>
-          The <strong>Canvas Background</strong> card places your image on a colored or
-          transparent backdrop with adjustable padding — essential for maskable icons.
-        </p>
-        <p style={{ marginBottom: 10 }}>
-          <strong>Solid:</strong> one flat color, ideal for a consistent brand
-          background. <strong>Gradient:</strong> two stops plus an angle from 0° to 360°.
-          <strong> Transparent:</strong> no fill — use PNG output, since JPEG has no
-          transparency.
-        </p>
-        <p style={{ marginBottom: 10 }}>
-          The <strong>padding slider</strong> (0–50%) insets your image by that percentage
-          on every side. 10% padding plus the safe-zone overlay typically keeps your logo
-          inside the protected area.
+        <p style={{ marginBottom: 8 }}>
+          Pick a crop shape in the stage controls: square, rounded square, circle,
+          squircle, teardrop or hexagon. The corner radius slider (Size and Export
+          tabs) adjusts the rounded-square shape, and the padding slider shrinks the
+          image inside the frame, which is what maskable Android icons need.
         </p>
         <p>
-          Separately, the <strong>Edges and Mask</strong> card rounds the output itself
-          (rounded, circle, squircle, teardrop, rounded hex) and can add a border stroke.
-          Masks produce transparent corners, so PNG is the recommended format when a mask
-          is active. The radius sliders in pixels and percent stay in sync — change one
-          and the other follows.
+          The real-world previews under the stage render the same image as a browser
+          tab favicon, an iOS home screen icon, an Android launcher icon and a splash
+          screen, so you can check legibility at each size before exporting.
         </p>
       </section>
 
-      <section style={stepCard}>
-        <h2 style={stepTitle}>
-          <span style={stepNum}>4</span> Exporting Single Files vs ZIP Packages
+      <section style={card}>
+        <h2 style={h2}>
+          <span style={num}>3</span> Exporting
         </h2>
-        <p style={{ marginBottom: 10 }}>
-          <strong>Single File</strong> exports the current image at the chosen dimensions
-          and format (PNG, JPEG or WebP). File sizes are estimated live next to each
-          format button so you can compare before exporting. Output names follow the base
-          name you set, e.g. <code>logo-192x192.png</code>.
+        <p style={{ marginBottom: 8 }}>
+          <strong>Single file</strong> exports the frame at the set dimensions in PNG,
+          JPEG or WebP, with a quality slider for the lossy formats. The download bar
+          shows a live size estimate, for example <code>~38 KB</code>, next to the
+          button.
         </p>
-        <p style={{ marginBottom: 10 }}>
-          <strong>ZIP Package</strong> generates a complete PWA icon set: standard sizes
-          (16–512) in <code>icons/</code>, Android maskable icons with padding in{" "}
-          <code>android/</code>, iOS touch icons and seven splash ratios in{" "}
-          <code>ios/</code> and <code>ios/splash/</code>, a multi-size{" "}
-          <code>favicon.ico</code> in <code>favicons/</code>, Microsoft tiles in{" "}
-          <code>microsoft-tiles/</code>, plus <code>manifest.json</code> and{" "}
-          <code>browserconfig.xml</code>. A progress bar tracks generation. Each category
-          can be toggled before exporting.
-        </p>
-        <p style={{ marginBottom: 10 }}>
-          Renders run off the main thread where the browser supports it, so the interface
-          stays responsive. Keep the tab focused during generation — some browsers
-          throttle background work.
+        <p style={{ marginBottom: 8 }}>
+          <strong>ZIP package</strong> renders a complete asset kit: PWA icons from 16
+          to 512 px, Android maskable icons with 10% safe padding, Apple touch icons,
+          iOS splash screens, a real multi-frame <code>favicon.ico</code> (16, 32 and
+          48 px), MS tiles, and a <code>site.webmanifest</code> generated from the
+          manifest form in the Export tab. Each group can be toggled, and a progress
+          bar tracks generation.
         </p>
         <p>
-          The <strong>HTML Metadata Snippet</strong> card auto-generates ready-to-paste
-          manifest and apple-touch-icon link tags based on your settings — copy it with
-          the Copy button (it falls back to selecting the text if the clipboard is
-          unavailable).
+          Exports render on a background worker thread where the browser supports it,
+          keeping the interface responsive even for large sources.
         </p>
       </section>
 
-      <section style={stepCard}>
-        <h2 style={stepTitle}>
-          <span style={stepNum}>5</span> Settings, Reset and Offline Use
+      <section style={card}>
+        <h2 style={h2}>
+          <span style={num}>4</span> Presets, colors and snippets
         </h2>
-        <p style={{ marginBottom: 10 }}>
-          Your mask, background, quality, format and other choices are remembered in{" "}
-          <code>localStorage</code> and restored on your next visit. The{" "}
-          <strong>Reset — start over</strong> button clears the loaded images and restores
-          default settings.
+        <p style={{ marginBottom: 8 }}>
+          The <strong>Presets</strong> tab sets common targets in one click (PWA 512,
+          maskable 512, iOS 180, favicon 32), including shape and safe-zone defaults.
+          The <strong>Size</strong> tab has exact dimension fields plus a reference
+          table with one-click Apply.
+        </p>
+        <p style={{ marginBottom: 8 }}>
+          PWA Resizer extracts the dominant color of your image and offers it as the
+          manifest theme color, background color, or frame background via the
+          <strong> Use image color</strong> buttons.
         </p>
         <p>
-          PWA Resizer is itself a PWA: install it from your browser menu and it works
-          offline after the first load, thanks to a service worker that caches the static
-          assets.
+          The <strong>Snippets</strong> tab generates ready-to-paste install code for
+          plain HTML, Next.js metadata and vite-plugin-pwa, kept in sync with your
+          manifest form as you type. Your format, quality, shape, padding and theme
+          choices persist in localStorage across visits.
         </p>
       </section>
 
-      <p style={{ marginTop: 24 }}>
-        <Link href="/" className="btn btn-primary" style={{ maxWidth: 280 }}>
-          ← Back to Resizer
+      <p style={{ marginTop: 20 }}>
+        <Link href="/" className="btn btn-primary" style={{ maxWidth: 260 }}>
+          Back to the workspace
         </Link>
       </p>
     </main>

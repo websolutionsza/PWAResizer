@@ -1,14 +1,14 @@
 "use client";
 
 /**
- * App settings with localStorage persistence. Settings survive reloads so
- * the user's mask, background, quality, aspect lock etc. are remembered.
+ * App settings with localStorage persistence: format, quality, preset, frame
+ * padding and shape, theme colors, transform. Survives reloads.
  */
 
 import { useCallback, useEffect, useRef, useState } from "react";
 import { DEFAULT_SETTINGS, type Settings } from "../lib/types";
 
-const STORAGE_KEY = "pwa-resizer-settings-v1";
+const STORAGE_KEY = "pwa-resizer-settings-v2";
 const THEME_KEY = "pwa-theme";
 
 function mergeSettings(stored: unknown): Settings {
@@ -18,9 +18,14 @@ function mergeSettings(stored: unknown): Settings {
   return {
     ...d,
     ...s,
-    mask: { ...d.mask, ...(s.mask ?? {}) },
-    border: { ...d.border, ...(s.border ?? {}) },
-    background: { ...d.background, ...(s.background ?? {}) },
+    transform: { ...d.transform, ...(s.transform ?? {}) },
+    frame: {
+      ...d.frame,
+      ...(s.frame ?? {}),
+      background: { ...d.frame.background, ...(s.frame?.background ?? {}) },
+      border: { ...d.frame.border, ...(s.frame?.border ?? {}) },
+    },
+    manifest: { ...d.manifest, ...(s.manifest ?? {}) },
     zip: { ...d.zip, ...(s.zip ?? {}) },
   };
 }
@@ -29,6 +34,8 @@ export function useSettings(): {
   settings: Settings;
   hydrated: boolean;
   update: (patch: Partial<Settings>) => void;
+  updateFrame: (patch: Partial<Settings["frame"]>) => void;
+  updateTransform: (patch: Partial<Settings["transform"]>) => void;
   reset: () => void;
 } {
   const [settings, setSettings] = useState<Settings>(DEFAULT_SETTINGS);
@@ -60,21 +67,32 @@ export function useSettings(): {
     setSettings((prev) => ({ ...prev, ...patch }));
   }, []);
 
-  const reset = useCallback(() => {
-    setSettings(DEFAULT_SETTINGS);
+  const updateFrame = useCallback((patch: Partial<Settings["frame"]>) => {
+    setSettings((prev) => ({ ...prev, frame: { ...prev.frame, ...patch } }));
   }, []);
 
-  return { settings, hydrated, update, reset };
+  const updateTransform = useCallback((patch: Partial<Settings["transform"]>) => {
+    setSettings((prev) => ({
+      ...prev,
+      transform: { ...prev.transform, ...patch },
+    }));
+  }, []);
+
+  const reset = useCallback(() => {
+    setSettings((prev) => ({ ...DEFAULT_SETTINGS, manifest: prev.manifest, baseName: prev.baseName }));
+  }, []);
+
+  return { settings, hydrated, update, updateFrame, updateTransform, reset };
 }
 
 export function getStoredTheme(): "light" | "dark" {
-  if (typeof window === "undefined") return "light";
-  return localStorage.getItem(THEME_KEY) === "dark" ? "dark" : "light";
+  if (typeof window === "undefined") return "dark";
+  return localStorage.getItem(THEME_KEY) === "light" ? "light" : "dark";
 }
 
 export function applyTheme(theme: "light" | "dark"): void {
   document.documentElement.setAttribute("data-theme", theme);
   localStorage.setItem(THEME_KEY, theme);
   const meta = document.querySelector('meta[name="theme-color"]');
-  if (meta) meta.setAttribute("content", theme === "dark" ? "#0a0a0a" : "#ffffff");
+  if (meta) meta.setAttribute("content", theme === "dark" ? "#0b0d10" : "#ffffff");
 }

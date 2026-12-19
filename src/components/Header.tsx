@@ -1,71 +1,34 @@
 "use client";
 
-import { IconHelp } from "./icons";
+import { IconHelp, IconMoon, IconSun } from "./icons";
 
-interface HeaderProps {
+interface TopBarProps {
   theme: "light" | "dark";
   onToggleTheme: () => void;
-  onOpenSizeGuide: () => void;
 }
 
-export function Header({ theme, onToggleTheme, onOpenSizeGuide }: HeaderProps) {
+export function TopBar({ theme, onToggleTheme }: TopBarProps) {
   return (
     <header className="topbar">
       <div className="topbar-brand">
-        <img src="/icons/icon-192.png" alt="PWA Resizer logo" className="logo-img" width={38} height={38} />
-        <div className="topbar-titles">
-          <h1 className="app-title">
-            PWA<span className="accent-dot" />Resizer
-          </h1>
-          <p className="app-subtitle">Precision Image Resizing — private, in-browser</p>
-        </div>
+        <img src="/icons/icon-192.png" alt="" className="topbar-logo" width={26} height={26} />
+        <span className="topbar-title">PWA Resizer</span>
+        <span className="topbar-sub">100% in-browser image tooling</span>
       </div>
       <div className="topbar-actions">
-        <a
-          href="/help/"
-          className="btn btn-icon"
-          aria-label="Open the user guide"
-          title="Help guide"
-        >
-          <IconHelp />
+        <a href="/help/" className="topbar-link">
+          <IconHelp size={15} />
+          <span className="visually-hidden">Help guide</span>
+          Guide
         </a>
         <button
           type="button"
-          className="btn btn-icon"
-          onClick={onOpenSizeGuide}
-          aria-label="Open size guide"
-          title="Size guide"
-        >
-          <svg className="icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth={2} strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
-            <rect x="3" y="3" width="18" height="18" rx="2" ry="2" />
-            <path d="M3 9h18" />
-            <path d="M9 21V9" />
-          </svg>
-        </button>
-        <button
-          type="button"
-          className="btn btn-icon theme-toggle"
+          className="icon-btn"
           onClick={onToggleTheme}
-          aria-label={theme === "dark" ? "Switch to light mode" : "Switch to dark mode"}
-          title="Toggle dark mode"
+          aria-label={theme === "dark" ? "Switch to light theme" : "Switch to dark theme"}
+          title={theme === "dark" ? "Light theme" : "Dark theme"}
         >
-          {theme === "dark" ? (
-            <svg className="icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth={2} strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
-              <circle cx="12" cy="12" r="5" />
-              <line x1="12" y1="1" x2="12" y2="3" />
-              <line x1="12" y1="21" x2="12" y2="23" />
-              <line x1="4.22" y1="4.22" x2="5.64" y2="5.64" />
-              <line x1="18.36" y1="18.36" x2="19.78" y2="19.78" />
-              <line x1="1" y1="12" x2="3" y2="12" />
-              <line x1="21" y1="12" x2="23" y2="12" />
-              <line x1="4.22" y1="19.78" x2="5.64" y2="18.36" />
-              <line x1="18.36" y1="5.64" x2="19.78" y2="4.22" />
-            </svg>
-          ) : (
-            <svg className="icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth={2} strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
-              <path d="M21 12.79A9 9 0 1 1 11.21 3 7 7 0 0 0 21 12.79z" />
-            </svg>
-          )}
+          {theme === "dark" ? <IconSun /> : <IconMoon />}
         </button>
       </div>
     </header>
@@ -75,28 +38,12 @@ export function Header({ theme, onToggleTheme, onOpenSizeGuide }: HeaderProps) {
 export function Footer() {
   return (
     <footer className="app-footer">
-      <a
-        className="coffee-link"
-        href="https://www.buymeacoffee.com/"
-        target="_blank"
-        rel="noopener noreferrer"
-        aria-label="Support PWA Resizer — buy me a coffee"
-      >
-        ☕ Buy me a coffee
+      <span>PWA Resizer. Images never leave your browser.</span>
+      <a href="/help/">Guide</a>
+      <a href="/privacy-policy/">Privacy</a>
+      <a href="https://websolutionssa.pages.dev/" target="_blank" rel="noopener noreferrer">
+        websolutionssa
       </a>
-      <div className="footer-links">
-        <a href="/help/">Help Guide</a>
-        <a href="/privacy-policy/">Privacy Policy</a>
-        <a href="https://websolutionssa.pages.dev/" target="_blank" rel="noopener noreferrer">
-          Website
-        </a>
-      </div>
-      <div className="footer-copyright">
-        © 2026 PWA Resizer. All rights reserved. | Created and developed by{" "}
-        <a href="https://websolutionssa.pages.dev/" target="_blank" rel="noopener noreferrer">
-          websolutionssa
-        </a>
-      </div>
     </footer>
   );
 }

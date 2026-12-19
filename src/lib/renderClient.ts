@@ -1,14 +1,14 @@
 /**
  * Worker client: renders export images on a Web Worker (OffscreenCanvas)
- * when possible, with a main-thread fallback (e.g. SVG sources, browsers
- * without OffscreenCanvas, or worker startup failures).
+ * when possible, with a main-thread fallback (SVG sources, browsers without
+ * OffscreenCanvas, or worker startup failures).
  *
- * The source bitmap is cloned (not transferred) into the worker so it
- * remains usable for a main-thread retry or further renders.
+ * The source bitmap is cloned (not transferred) into the worker so it stays
+ * usable for retries and subsequent renders.
  */
 
-import { createCanvas, canvasToBlob, mimeForFormat, renderToContext } from "../lib/render";
-import type { RenderSettings } from "../lib/types";
+import { createCanvas, canvasToBlob, mimeForFormat, renderToContext } from "./render";
+import type { RenderSettings } from "./types";
 import type { RenderJobMessage, RenderResultMessage } from "../workers/render.worker";
 
 export interface RenderJob {
@@ -17,7 +17,6 @@ export interface RenderJob {
   format: "png" | "jpeg" | "webp";
   quality: number;
   settings: RenderSettings;
-  /** Force Android-maskable treatment: 10% solid padding, transparent -> solid. */
   maskablePadding?: boolean;
 }
 
@@ -29,9 +28,7 @@ function getWorker(): Worker | null {
   if (workerBroken) return null;
   if (workerInstance) return workerInstance;
   try {
-    workerInstance = new Worker(
-      new URL("../workers/render.worker.ts", import.meta.url)
-    );
+    workerInstance = new Worker(new URL("../workers/render.worker.ts", import.meta.url));
     return workerInstance;
   } catch {
     workerBroken = true;
@@ -44,25 +41,14 @@ export function yieldToUi(): Promise<void> {
   return new Promise((resolve) => setTimeout(resolve, 0));
 }
 
-function applyMaskableOverrides(
-  job: RenderJob,
-  settings: RenderSettings
-): RenderSettings {
-  if (!job.maskablePadding) return settings;
-  const bg = { ...settings.background };
-  if (bg.type === "transparent") bg.type = "solid";
-  bg.enabled = true;
-  bg.padPct = 10;
-  return { ...settings, background: bg };
-}
-
 export function renderOnMainThread(
   source: ImageBitmap | HTMLImageElement,
   job: RenderJob
 ): Promise<Blob> {
-  const settings = applyMaskableOverrides(job, job.settings);
   const { canvas, ctx } = createCanvas(job.w, job.h);
-  renderToContext(ctx, source, job.w, job.h, settings);
+  renderToContext(ctx, source, job.w, job.h, job.settings, {
+    maskablePadding: job.maskablePadding,
+  });
   return canvasToBlob(
     canvas,
     mimeForFormat(job.format),
@@ -102,7 +88,7 @@ export function renderJob(
       worker.removeEventListener("message", handler);
       workerBroken = true;
       reject(new Error("Worker render timed out."));
-    }, 30000);
+    }, 60000);
     const handler = (e: MessageEvent<RenderResultMessage>): void => {
       if (e.data.jobId !== jobId) return;
       clearTimeout(timeout);
@@ -122,7 +108,6 @@ export function renderJob(
       reject(new Error("Worker failed to start."));
     };
     worker.addEventListener("error", onWorkerError);
-    // Structured clone (not transfer): the bitmap stays usable for retries.
     worker.postMessage(msg);
   }).catch(() => renderOnMainThread(source, job));
 }

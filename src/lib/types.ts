@@ -1,45 +1,60 @@
 /**
- * Shared types for the whole app. These are the single source of truth
- * for every setting that affects rendering or export.
+ * Shared types. The transform uses *relative* units (fractions of the frame
+ * size) so the same settings render identically at 512px export size and at
+ * a 16px browser-tab preview.
  */
 
-export type MaskShape = "rounded" | "circle" | "squircle" | "teardrop" | "hex";
+export type CropShape = "square" | "rounded" | "circle" | "squircle" | "teardrop" | "hex";
 export type OutputFormat = "png" | "jpeg" | "webp";
 export type BackgroundType = "solid" | "gradient" | "transparent";
 export type ExportMode = "single" | "zip";
 
-export interface MaskSettings {
-  enabled: boolean;
-  shape: MaskShape;
-  /** Corner radius in pixels (0 = off). */
-  radiusPx: number;
-  /** Corner radius as % of the shortest side (0-50, 0 = off). */
-  radiusPct: number;
-}
-
-export interface BorderSettings {
-  width: number;
-  color: string;
-  /** true = stroke drawn outward from the edge, false = inward. */
-  outer: boolean;
+export interface Transform {
+  /** Horizontal shift as a fraction of the frame width (-0.5 to 0.5). */
+  offsetX: number;
+  /** Vertical shift as a fraction of the frame height. */
+  offsetY: number;
+  /** 1 = the image covers the padded frame area exactly. */
+  scale: number;
 }
 
 export interface BackgroundSettings {
   enabled: boolean;
   type: BackgroundType;
   color1: string;
-  /** Second stop, only used for gradient. */
   color2: string;
-  /** Gradient angle in degrees (0-360). */
   angle: number;
-  /** Padding around the image as % of canvas size (0-50). */
-  padPct: number;
+}
+
+export interface BorderSettings {
+  width: number;
+  color: string;
+}
+
+export interface FrameSettings {
+  shape: CropShape;
+  /** Corner radius for the "rounded" shape, as % of the shortest side. */
+  radiusPct: number;
+  /** Padding around the image inside the frame, % of the shortest side. */
+  paddingPct: number;
+  background: BackgroundSettings;
+  border: BorderSettings;
+}
+
+export interface ManifestForm {
+  name: string;
+  shortName: string;
+  themeColor: string;
+  backgroundColor: string;
 }
 
 export interface ZipOptions {
-  android: boolean;
-  ios: boolean;
+  pwaIcons: boolean;
+  maskable: boolean;
+  apple: boolean;
+  splash: boolean;
   favicon: boolean;
+  tiles: boolean;
   manifest: boolean;
 }
 
@@ -47,66 +62,89 @@ export interface Settings {
   width: number;
   height: number;
   lockAspect: boolean;
+  transform: Transform;
+  frame: FrameSettings;
   format: OutputFormat;
-  /** JPEG/WebP quality 0-100. Ignored for PNG. */
   quality: number;
-  mask: MaskSettings;
-  border: BorderSettings;
-  background: BackgroundSettings;
-  /** Overlay the Android maskable-icon safe-zone circle on the preview. */
-  maskableZone: boolean;
   exportMode: ExportMode;
   zip: ZipOptions;
-  /** Base filename for exports, e.g. "my-icon" -> my-icon-192x192.png */
   baseName: string;
+  manifest: ManifestForm;
+  maskableZone: boolean;
 }
 
+export const MIN_SCALE = 0.25;
+export const MAX_SCALE = 4;
+
 export const DEFAULT_SETTINGS: Settings = {
-  width: 192,
-  height: 192,
+  width: 512,
+  height: 512,
   lockAspect: true,
+  transform: { offsetX: 0, offsetY: 0, scale: 1 },
+  frame: {
+    shape: "rounded",
+    radiusPct: 12,
+    paddingPct: 0,
+    background: {
+      enabled: false,
+      type: "solid",
+      color1: "#2563eb",
+      color2: "#0b0d10",
+      angle: 135,
+    },
+    border: { width: 0, color: "#ffffff" },
+  },
   format: "png",
-  quality: 95,
-  mask: { enabled: false, shape: "rounded", radiusPx: 0, radiusPct: 0 },
-  border: { width: 0, color: "#ffffff", outer: false },
-  background: {
-    enabled: false,
-    type: "solid",
-    color1: "#4da6ff",
-    color2: "#08080f",
-    angle: 135,
-    padPct: 10,
+  quality: 90,
+  exportMode: "single",
+  zip: {
+    pwaIcons: true,
+    maskable: true,
+    apple: true,
+    splash: true,
+    favicon: true,
+    tiles: true,
+    manifest: true,
+  },
+  baseName: "icon",
+  manifest: {
+    name: "My PWA App",
+    shortName: "My App",
+    themeColor: "#2563eb",
+    backgroundColor: "#ffffff",
   },
   maskableZone: false,
-  exportMode: "single",
-  zip: { android: true, ios: true, favicon: true, manifest: true },
-  baseName: "icon",
 };
 
 /** A decoded source image, ready to render. */
 export interface LoadedImage {
   id: string;
   name: string;
-  /** File size in bytes. */
   bytes: number;
   width: number;
   height: number;
   aspect: number;
   isSvg: boolean;
-  /** Decoded source: ImageBitmap for raster files, HTMLImageElement for SVG. */
   source: ImageBitmap | HTMLImageElement;
-  /** Object URL for thumbnails (revoked on removal). */
   thumbUrl: string;
 }
 
-/** The subset of settings that actually changes pixels. */
+/** Everything that affects rendered pixels. */
 export interface RenderSettings {
-  mask: MaskSettings;
-  border: BorderSettings;
-  background: BackgroundSettings;
+  transform: Transform;
+  frame: FrameSettings;
 }
 
-/** Context type that works both on the main thread and in a Web Worker. */
+export interface RenderOptions {
+  /** Dashed maskable safe-zone circle (preview only). */
+  maskableZone?: boolean;
+  /** Darken everything outside the clip shape (preview only). */
+  overlay?: boolean;
+  /** Maskable ZIP assets: solid background + 10% padding, always. */
+  maskablePadding?: boolean;
+}
+
+/** Context type that works on the main thread and in a Web Worker. */
 export type AnyCanvasRenderingContext2D =
   | CanvasRenderingContext2D
   | OffscreenCanvasRenderingContext2D;
